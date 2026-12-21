@@ -22,4 +22,19 @@ public sealed record TableMapping : ITableMapping
     public ITable Target { get; }
 
     public IEnumerable<IColumnMapping> Columns { get; }
+
+    public bool Equals(TableMapping? other)
+    {
+        throw new NotSupportedException();
+    }
+
+    public override int GetHashCode()
+    {
+        throw new NotSupportedException();
+    }
+
+    public override string ToString()
+    {
+        throw new NotSupportedException();
+    }
 }

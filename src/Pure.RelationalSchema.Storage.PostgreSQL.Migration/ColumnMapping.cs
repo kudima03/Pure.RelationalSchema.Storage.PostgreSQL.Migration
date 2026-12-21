@@ -14,4 +14,19 @@ public sealed record ColumnMapping : IColumnMapping
     public IColumn Source { get; }
 
     public IColumn Target { get; }
+
+    public bool Equals(ColumnMapping? other)
+    {
+        throw new NotSupportedException();
+    }
+
+    public override int GetHashCode()
+    {
+        throw new NotSupportedException();
+    }
+
+    public override string ToString()
+    {
+        throw new NotSupportedException();
+    }
 }
