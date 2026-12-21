@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **Breaking:** updated `Pure.RelationalSchema.Storage.PostgreSQL.Creation` to `0.1.0-preview.2.0.0`, which brings `Pure.RelationalSchema.HashCodes` 4.0.0 and `Pure.HashCodes` 3.0.0. Every hash value changes, so the PostgreSQL name of every schema, table, column, index and foreign key changes as well: storage created by an earlier release is not found under the new names, and migrating it creates empty target storage. Storage is not carried over between previews or majors; recreate or re-project it after upgrading (#31 was closed as not planned).
+- **Breaking:** index columns are now hashed in order, so reordering the columns of an index changes the `TableHash` of its table. Migrating such a table without an explicit `TableMapping` drops its rows; map the table to keep them.
+- **Breaking:** `PostgreSqlMigratedSchema.Equals` now throws `NotSupportedException`, and so do `GetHashCode` and `ToString`, as in Pure.Primitives. Before, `Equals` returned `true` for the same instance and `false` for `null`, and `ToString` ran the whole migration.
+- **Breaking:** `SchemaMigration`, `TableMapping` and `ColumnMapping` now throw `NotSupportedException` from `Equals`, `GetHashCode` and `ToString`. Before, `GetHashCode` and `ToString` threw only through the wrapped schema, table or column, and `Equals` returned `true` for the same instance and `false` for `null`. This also affects `==` and `!=` and APIs that call `Equals` internally, such as `List<T>.Contains`.
+- Bump `Pure.RelationalSchema.Storage.PostgreSQL.Creation` from 0.1.0-preview.1.0.0 to 0.1.0-preview.2.0.0 (with it `Pure.Primitives` 4.1.0, `Pure.RelationalSchema` 3.0.0 and `Pure.RelationalSchema.HashCodes` 4.0.0).
+
+### Fixed
+
+- Migrating no longer fails with `2BP01 cannot drop table ... because other objects depend on it` when a table replaced through an explicit `TableMapping` is referenced by a foreign key (#25). Every foreign key whose referencing or referenced table is dropped is now dropped first and created again by the creation step, so the rows of the mapped table and of the referencing table are kept.
+- Calling `ToString` on a `PostgreSqlMigratedSchema`, or inspecting one in the debugger, no longer runs the migration.
+
 ## [0.1.0-preview.1.0.0] - 2026-11-11
 
 ### Added
