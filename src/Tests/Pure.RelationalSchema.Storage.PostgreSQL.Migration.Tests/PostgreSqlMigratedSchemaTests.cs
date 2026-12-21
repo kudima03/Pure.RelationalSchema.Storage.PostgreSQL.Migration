@@ -414,6 +414,106 @@ public sealed record PostgreSqlMigratedSchemaTests : IClassFixture<DatabaseFixtu
     }
 
     [Fact]
+    public void ReplacesReferencedTableThroughExplicitMapping()
+    {
+        IColumn id = Column("Id", new IntColumnType());
+        IColumn parentId = Column("ParentId", new IntColumnType());
+        IColumn legacyId = Column("LegacyId", new IntColumnType());
+        ITable parents = new Table(
+            new String("Parents"),
+            [id],
+            [new Index(new True(), [id])]
+        );
+        ITable children = new Table(new String("Children"), [parentId], []);
+        ITable legacyParents = new Table(
+            new String("LegacyParents"),
+            [legacyId],
+            [new Index(new True(), [legacyId])]
+        );
+        IForeignKey foreignKey = new ForeignKey(children, [parentId], parents, [id]);
+        ISchema source = new Schema(
+            new String(nameof(ReplacesReferencedTableThroughExplicitMapping)),
+            [parents, children, legacyParents],
+            [foreignKey]
+        );
+        ISchema target = new Schema(
+            new String(nameof(ReplacesReferencedTableThroughExplicitMapping)),
+            [parents, children],
+            [foreignKey]
+        );
+        _fixture.Store(source);
+        _fixture.Insert(source, parents, "1");
+        _fixture.Insert(source, parents, "2");
+        _fixture.Insert(source, legacyParents, "2");
+        _fixture.Insert(source, children, "2");
+
+        _ = new PostgreSqlMigratedSchema(
+            source,
+            target,
+            [new TableMapping(legacyParents, parents, [new ColumnMapping(legacyId, id)])],
+            _fixture.Connection
+        ).Name;
+
+        Assert.Equal(["2"], _fixture.Values(target, parents, id));
+        Assert.Equal(["2"], _fixture.Values(target, children, parentId));
+        Assert.Equal(1, _fixture.ForeignKeyCount(target));
+        Assert.False(_fixture.TableExists(target, legacyParents));
+    }
+
+    [Fact]
+    public void ReplacesReferencingTableThroughExplicitMapping()
+    {
+        IColumn id = Column("Id", new IntColumnType());
+        IColumn parentId = Column("ParentId", new IntColumnType());
+        IColumn legacyParentId = Column("LegacyParentId", new IntColumnType());
+        ITable parents = new Table(
+            new String("Parents"),
+            [id],
+            [new Index(new True(), [id])]
+        );
+        ITable children = new Table(new String("Children"), [parentId], []);
+        ITable legacyChildren = new Table(
+            new String("LegacyChildren"),
+            [legacyParentId],
+            []
+        );
+        IForeignKey foreignKey = new ForeignKey(children, [parentId], parents, [id]);
+        ISchema source = new Schema(
+            new String(nameof(ReplacesReferencingTableThroughExplicitMapping)),
+            [parents, children, legacyChildren],
+            [foreignKey]
+        );
+        ISchema target = new Schema(
+            new String(nameof(ReplacesReferencingTableThroughExplicitMapping)),
+            [parents, children],
+            [foreignKey]
+        );
+        _fixture.Store(source);
+        _fixture.Insert(source, parents, "1");
+        _fixture.Insert(source, parents, "2");
+        _fixture.Insert(source, children, "1");
+        _fixture.Insert(source, legacyChildren, "2");
+
+        _ = new PostgreSqlMigratedSchema(
+            source,
+            target,
+            [
+                new TableMapping(
+                    legacyChildren,
+                    children,
+                    [new ColumnMapping(legacyParentId, parentId)]
+                ),
+            ],
+            _fixture.Connection
+        ).Name;
+
+        Assert.Equal(["1", "2"], _fixture.Values(target, parents, id));
+        Assert.Equal(["2"], _fixture.Values(target, children, parentId));
+        Assert.Equal(1, _fixture.ForeignKeyCount(target));
+        Assert.False(_fixture.TableExists(target, legacyChildren));
+    }
+
+    [Fact]
     public void DropsIndexMissingFromTarget()
     {
         IColumn id = Column("Id", new IntColumnType());
