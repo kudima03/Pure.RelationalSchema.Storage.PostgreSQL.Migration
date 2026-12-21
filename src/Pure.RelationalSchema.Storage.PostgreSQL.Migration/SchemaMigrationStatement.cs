@@ -58,11 +58,19 @@ internal sealed record SchemaMigrationStatement : IString
                 table.Indexes.Select(index => new IndexName(table, index).TextValue)
             ),
         ];
+        IReadOnlyCollection<string> droppedTables =
+        [
+            .. _source
+                .Tables.Select(x => new TableName(x).TextValue)
+                .Where(x => !mappedTables.Contains(x)),
+        ];
         return
         [
             .. _source
                 .ForeignKeys.Where(x =>
                     !targetForeignKeys.Contains(new ForeignKeyName(x).TextValue)
+                    || droppedTables.Contains(new TableName(x.ReferencingTable).TextValue)
+                    || droppedTables.Contains(new TableName(x.ReferencedTable).TextValue)
                 )
                 .Select(x => new ForeignKeyDropStatement(
                     sourceName,

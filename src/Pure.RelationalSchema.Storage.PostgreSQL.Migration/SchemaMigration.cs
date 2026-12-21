@@ -26,4 +26,19 @@ public sealed record SchemaMigration : ISchemaMigration
     public ISchema Target { get; }
 
     public IEnumerable<ITableMapping> Tables { get; }
+
+    public bool Equals(SchemaMigration? other)
+    {
+        throw new NotSupportedException();
+    }
+
+    public override int GetHashCode()
+    {
+        throw new NotSupportedException();
+    }
+
+    public override string ToString()
+    {
+        throw new NotSupportedException();
+    }
 }

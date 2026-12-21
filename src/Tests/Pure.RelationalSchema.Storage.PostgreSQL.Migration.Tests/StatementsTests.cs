@@ -317,6 +317,114 @@ public sealed record StatementsTests
     }
 
     [Fact]
+    public void SchemaMigrationStatementDropsForeignKeyOfDroppedReferencedTable()
+    {
+        ITable parents = new Table(new String("Parents"), [Id], [IdIndex]);
+        ITable children = new Table(new String("Children"), [Id], []);
+        ITable legacy = new Table(new String("Legacy"), [Id], []);
+        IForeignKey foreignKey = new ForeignKey(children, [Id], parents, [Id]);
+        ISchema source = new Schema(
+            new String("Store"),
+            [parents, children, legacy],
+            [foreignKey]
+        );
+        ISchema target = new Schema(
+            new String("Store"),
+            [parents, children],
+            [foreignKey]
+        );
+
+        Assert.Equal(
+            new MigrationBlockStatement(
+                new SchemaName(source),
+                [
+                    new ForeignKeyDropStatement(
+                        new SchemaName(source),
+                        new TableName(children),
+                        new ForeignKeyName(foreignKey)
+                    ),
+                    new TableDropStatement(
+                        new SchemaName(source),
+                        new TableName(parents)
+                    ),
+                    new TableRenameStatement(
+                        new SchemaName(source),
+                        new TableName(legacy),
+                        new TableName(parents)
+                    ),
+                    new SchemaRenameStatement(
+                        new SchemaName(source),
+                        new SchemaName(target)
+                    ),
+                ]
+            ).TextValue,
+            new SchemaMigrationStatement(
+                source,
+                target,
+                new CompleteTableMappings(
+                    source,
+                    target,
+                    [new TableMapping(legacy, parents)]
+                )
+            ).TextValue
+        );
+    }
+
+    [Fact]
+    public void SchemaMigrationStatementDropsForeignKeyOfDroppedReferencingTable()
+    {
+        ITable parents = new Table(new String("Parents"), [Id], [IdIndex]);
+        ITable children = new Table(new String("Children"), [Id], []);
+        ITable legacy = new Table(new String("Legacy"), [Id], []);
+        IForeignKey foreignKey = new ForeignKey(children, [Id], parents, [Id]);
+        ISchema source = new Schema(
+            new String("Store"),
+            [parents, children, legacy],
+            [foreignKey]
+        );
+        ISchema target = new Schema(
+            new String("Store"),
+            [parents, children],
+            [foreignKey]
+        );
+
+        Assert.Equal(
+            new MigrationBlockStatement(
+                new SchemaName(source),
+                [
+                    new ForeignKeyDropStatement(
+                        new SchemaName(source),
+                        new TableName(children),
+                        new ForeignKeyName(foreignKey)
+                    ),
+                    new TableDropStatement(
+                        new SchemaName(source),
+                        new TableName(children)
+                    ),
+                    new TableRenameStatement(
+                        new SchemaName(source),
+                        new TableName(legacy),
+                        new TableName(children)
+                    ),
+                    new SchemaRenameStatement(
+                        new SchemaName(source),
+                        new SchemaName(target)
+                    ),
+                ]
+            ).TextValue,
+            new SchemaMigrationStatement(
+                source,
+                target,
+                new CompleteTableMappings(
+                    source,
+                    target,
+                    [new TableMapping(legacy, children)]
+                )
+            ).TextValue
+        );
+    }
+
+    [Fact]
     public void TableMigrationStatementsKeepTypeSharedByPostgreSql()
     {
         IColumn small = new Column(new String("Count"), new UShortColumnType());

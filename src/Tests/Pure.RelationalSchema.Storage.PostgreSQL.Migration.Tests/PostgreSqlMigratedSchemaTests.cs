@@ -414,6 +414,106 @@ public sealed record PostgreSqlMigratedSchemaTests : IClassFixture<DatabaseFixtu
     }
 
     [Fact]
+    public void ReplacesReferencedTableThroughExplicitMapping()
+    {
+        IColumn id = Column("Id", new IntColumnType());
+        IColumn parentId = Column("ParentId", new IntColumnType());
+        IColumn legacyId = Column("LegacyId", new IntColumnType());
+        ITable parents = new Table(
+            new String("Parents"),
+            [id],
+            [new Index(new True(), [id])]
+        );
+        ITable children = new Table(new String("Children"), [parentId], []);
+        ITable legacyParents = new Table(
+            new String("LegacyParents"),
+            [legacyId],
+            [new Index(new True(), [legacyId])]
+        );
+        IForeignKey foreignKey = new ForeignKey(children, [parentId], parents, [id]);
+        ISchema source = new Schema(
+            new String(nameof(ReplacesReferencedTableThroughExplicitMapping)),
+            [parents, children, legacyParents],
+            [foreignKey]
+        );
+        ISchema target = new Schema(
+            new String(nameof(ReplacesReferencedTableThroughExplicitMapping)),
+            [parents, children],
+            [foreignKey]
+        );
+        _fixture.Store(source);
+        _fixture.Insert(source, parents, "1");
+        _fixture.Insert(source, parents, "2");
+        _fixture.Insert(source, legacyParents, "2");
+        _fixture.Insert(source, children, "2");
+
+        _ = new PostgreSqlMigratedSchema(
+            source,
+            target,
+            [new TableMapping(legacyParents, parents, [new ColumnMapping(legacyId, id)])],
+            _fixture.Connection
+        ).Name;
+
+        Assert.Equal(["2"], _fixture.Values(target, parents, id));
+        Assert.Equal(["2"], _fixture.Values(target, children, parentId));
+        Assert.Equal(1, _fixture.ForeignKeyCount(target));
+        Assert.False(_fixture.TableExists(target, legacyParents));
+    }
+
+    [Fact]
+    public void ReplacesReferencingTableThroughExplicitMapping()
+    {
+        IColumn id = Column("Id", new IntColumnType());
+        IColumn parentId = Column("ParentId", new IntColumnType());
+        IColumn legacyParentId = Column("LegacyParentId", new IntColumnType());
+        ITable parents = new Table(
+            new String("Parents"),
+            [id],
+            [new Index(new True(), [id])]
+        );
+        ITable children = new Table(new String("Children"), [parentId], []);
+        ITable legacyChildren = new Table(
+            new String("LegacyChildren"),
+            [legacyParentId],
+            []
+        );
+        IForeignKey foreignKey = new ForeignKey(children, [parentId], parents, [id]);
+        ISchema source = new Schema(
+            new String(nameof(ReplacesReferencingTableThroughExplicitMapping)),
+            [parents, children, legacyChildren],
+            [foreignKey]
+        );
+        ISchema target = new Schema(
+            new String(nameof(ReplacesReferencingTableThroughExplicitMapping)),
+            [parents, children],
+            [foreignKey]
+        );
+        _fixture.Store(source);
+        _fixture.Insert(source, parents, "1");
+        _fixture.Insert(source, parents, "2");
+        _fixture.Insert(source, children, "1");
+        _fixture.Insert(source, legacyChildren, "2");
+
+        _ = new PostgreSqlMigratedSchema(
+            source,
+            target,
+            [
+                new TableMapping(
+                    legacyChildren,
+                    children,
+                    [new ColumnMapping(legacyParentId, parentId)]
+                ),
+            ],
+            _fixture.Connection
+        ).Name;
+
+        Assert.Equal(["1", "2"], _fixture.Values(target, parents, id));
+        Assert.Equal(["2"], _fixture.Values(target, children, parentId));
+        Assert.Equal(1, _fixture.ForeignKeyCount(target));
+        Assert.False(_fixture.TableExists(target, legacyChildren));
+    }
+
+    [Fact]
     public void DropsIndexMissingFromTarget()
     {
         IColumn id = Column("Id", new IntColumnType());
@@ -437,6 +537,62 @@ public sealed record PostgreSqlMigratedSchemaTests : IClassFixture<DatabaseFixtu
 
         Assert.Equal(0, _fixture.IndexCount(target));
         Assert.Equal(["1"], _fixture.Values(target, targetTable, id));
+    }
+
+    [Fact]
+    public void DropsRowsOfUnmappedTableWhoseIndexColumnsAreReordered()
+    {
+        IColumn code = Column("Code", new StringColumnType());
+        IColumn region = Column("Region", new StringColumnType());
+        ITable sourceTable = new Table(
+            new String("Pairs"),
+            [code, region],
+            [new Index(new True(), [code, region])]
+        );
+        ITable targetTable = new Table(
+            new String("Pairs"),
+            [code, region],
+            [new Index(new True(), [region, code])]
+        );
+        ISchema source = Schema("ReorderedIndexSource", [sourceTable]);
+        ISchema target = Schema("ReorderedIndexTarget", [targetTable]);
+        _fixture.Store(source);
+        _fixture.Insert(source, sourceTable, "a", "b");
+
+        _ = new PostgreSqlMigratedSchema(source, target, _fixture.Connection).Name;
+
+        Assert.Empty(_fixture.Values(target, targetTable, code));
+    }
+
+    [Fact]
+    public void KeepsRowsOfMappedTableWhoseIndexColumnsAreReordered()
+    {
+        IColumn code = Column("Code", new StringColumnType());
+        IColumn region = Column("Region", new StringColumnType());
+        ITable sourceTable = new Table(
+            new String("Pairs"),
+            [code, region],
+            [new Index(new True(), [code, region])]
+        );
+        ITable targetTable = new Table(
+            new String("Pairs"),
+            [code, region],
+            [new Index(new True(), [region, code])]
+        );
+        ISchema source = Schema("ReorderedMappedIndexSource", [sourceTable]);
+        ISchema target = Schema("ReorderedMappedIndexTarget", [targetTable]);
+        _fixture.Store(source);
+        _fixture.Insert(source, sourceTable, "a", "b");
+
+        _ = new PostgreSqlMigratedSchema(
+            source,
+            target,
+            [new TableMapping(sourceTable, targetTable)],
+            _fixture.Connection
+        ).Name;
+
+        Assert.Equal(["a"], _fixture.Values(target, targetTable, code));
+        Assert.Equal(1, _fixture.IndexCount(target));
     }
 
     [Fact]
