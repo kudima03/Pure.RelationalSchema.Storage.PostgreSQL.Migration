@@ -540,6 +540,62 @@ public sealed record PostgreSqlMigratedSchemaTests : IClassFixture<DatabaseFixtu
     }
 
     [Fact]
+    public void DropsRowsOfUnmappedTableWhoseIndexColumnsAreReordered()
+    {
+        IColumn code = Column("Code", new StringColumnType());
+        IColumn region = Column("Region", new StringColumnType());
+        ITable sourceTable = new Table(
+            new String("Pairs"),
+            [code, region],
+            [new Index(new True(), [code, region])]
+        );
+        ITable targetTable = new Table(
+            new String("Pairs"),
+            [code, region],
+            [new Index(new True(), [region, code])]
+        );
+        ISchema source = Schema("ReorderedIndexSource", [sourceTable]);
+        ISchema target = Schema("ReorderedIndexTarget", [targetTable]);
+        _fixture.Store(source);
+        _fixture.Insert(source, sourceTable, "a", "b");
+
+        _ = new PostgreSqlMigratedSchema(source, target, _fixture.Connection).Name;
+
+        Assert.Empty(_fixture.Values(target, targetTable, code));
+    }
+
+    [Fact]
+    public void KeepsRowsOfMappedTableWhoseIndexColumnsAreReordered()
+    {
+        IColumn code = Column("Code", new StringColumnType());
+        IColumn region = Column("Region", new StringColumnType());
+        ITable sourceTable = new Table(
+            new String("Pairs"),
+            [code, region],
+            [new Index(new True(), [code, region])]
+        );
+        ITable targetTable = new Table(
+            new String("Pairs"),
+            [code, region],
+            [new Index(new True(), [region, code])]
+        );
+        ISchema source = Schema("ReorderedMappedIndexSource", [sourceTable]);
+        ISchema target = Schema("ReorderedMappedIndexTarget", [targetTable]);
+        _fixture.Store(source);
+        _fixture.Insert(source, sourceTable, "a", "b");
+
+        _ = new PostgreSqlMigratedSchema(
+            source,
+            target,
+            [new TableMapping(sourceTable, targetTable)],
+            _fixture.Connection
+        ).Name;
+
+        Assert.Equal(["a"], _fixture.Values(target, targetTable, code));
+        Assert.Equal(1, _fixture.IndexCount(target));
+    }
+
+    [Fact]
     public void KeepsIndexPresentInTarget()
     {
         IColumn id = Column("Id", new IntColumnType());
