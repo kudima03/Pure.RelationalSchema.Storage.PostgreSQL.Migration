@@ -1,3 +1,6 @@
+using System.Diagnostics;
+using System.Diagnostics.CodeAnalysis;
+using System.Text;
 using Pure.Primitives.Abstractions.String;
 using Pure.RelationalSchema.Abstractions.ForeignKey;
 using Pure.RelationalSchema.Abstractions.Schema;
@@ -44,9 +47,38 @@ public sealed record PostgreSqlMigratedSchema : ISchema
         _schema = schema;
     }
 
+    [DebuggerBrowsable(DebuggerBrowsableState.Never)]
     public IString Name => _schema.Name;
 
+    [DebuggerBrowsable(DebuggerBrowsableState.Never)]
     public IEnumerable<ITable> Tables => _schema.Tables;
 
+    [DebuggerBrowsable(DebuggerBrowsableState.Never)]
     public IEnumerable<IForeignKey> ForeignKeys => _schema.ForeignKeys;
+
+    public bool Equals(PostgreSqlMigratedSchema? other)
+    {
+        throw new NotSupportedException();
+    }
+
+    public override int GetHashCode()
+    {
+        throw new NotSupportedException();
+    }
+
+    public override string ToString()
+    {
+        throw new NotSupportedException();
+    }
+
+    [SuppressMessage(
+        "CodeQuality",
+        "IDE0051",
+        Justification = "Replaces the generated PrintMembers, which reads the properties"
+            + " and so would run the migration."
+    )]
+    private bool PrintMembers(StringBuilder builder)
+    {
+        throw new NotSupportedException();
+    }
 }

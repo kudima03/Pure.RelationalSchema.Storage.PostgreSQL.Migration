@@ -1,4 +1,7 @@
 using System.Data;
+using System.Diagnostics;
+using System.Diagnostics.CodeAnalysis;
+using System.Text;
 using Pure.Primitives.Abstractions.Bool;
 using Pure.Primitives.Abstractions.String;
 using Pure.Primitives.Bool;
@@ -36,18 +39,47 @@ internal sealed record PostgreSqlReshapedSchema : ISchema
         });
     }
 
+    [DebuggerBrowsable(DebuggerBrowsableState.Never)]
     public IString Name =>
         _migrated.Value.BoolValue
             ? _migration.Target.Name
             : throw new ArgumentException();
 
+    [DebuggerBrowsable(DebuggerBrowsableState.Never)]
     public IEnumerable<ITable> Tables =>
         _migrated.Value.BoolValue
             ? _migration.Target.Tables
             : throw new ArgumentException();
 
+    [DebuggerBrowsable(DebuggerBrowsableState.Never)]
     public IEnumerable<IForeignKey> ForeignKeys =>
         _migrated.Value.BoolValue
             ? _migration.Target.ForeignKeys
             : throw new ArgumentException();
+
+    public bool Equals(PostgreSqlReshapedSchema? other)
+    {
+        throw new NotSupportedException();
+    }
+
+    public override int GetHashCode()
+    {
+        throw new NotSupportedException();
+    }
+
+    public override string ToString()
+    {
+        throw new NotSupportedException();
+    }
+
+    [SuppressMessage(
+        "CodeQuality",
+        "IDE0051",
+        Justification = "Replaces the generated PrintMembers, which reads the properties"
+            + " and so would run the migration."
+    )]
+    private bool PrintMembers(StringBuilder builder)
+    {
+        throw new NotSupportedException();
+    }
 }
