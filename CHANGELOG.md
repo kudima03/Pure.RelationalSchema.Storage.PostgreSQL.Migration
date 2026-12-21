@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.0-preview.2.0.0] - 2026-12-21
+
 ### Changed
 
 - **Breaking:** updated `Pure.RelationalSchema.Storage.PostgreSQL.Creation` to `0.1.0-preview.2.0.0`, which brings `Pure.RelationalSchema.HashCodes` 4.0.0 and `Pure.HashCodes` 3.0.0. Every hash value changes, so the PostgreSQL name of every schema, table, column, index and foreign key changes as well: storage created by an earlier release is not found under the new names, and migrating it creates empty target storage. Storage is not carried over between previews or majors; recreate or re-project it after upgrading (#31 was closed as not planned).
